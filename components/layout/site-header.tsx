@@ -4,14 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Menu, Wrench } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const navItems = [
   { href: "/", label: "Accueil" },
   { href: "/services", label: "Services" },
-  { href: "/pro", label: "Espace Pro" },
+  { href: "/boutique", label: "Boutique" },
   { href: "/contact", label: "Contact" },
 ];
 

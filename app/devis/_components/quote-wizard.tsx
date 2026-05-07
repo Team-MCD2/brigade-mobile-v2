@@ -4,7 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, Loader2, ArrowLeft } from "lucide-react";
+import { Check, ArrowRight, Loader2, ArrowLeft, Info } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { quoteSubmitSchema, type QuoteSubmitInput } from "@/lib/devis/schemas";
 import { submitQuote } from "../actions";
 import { DEVICE_CATEGORY_LABELS, BRANDS, type DeviceCategoryId } from "@/lib/data/brands";
 import { PICKUP_MODE_META } from "@/lib/data/pickupModes";
+import { REPAIR_DATA, getRepairsForCategory, type RepairId } from "@/lib/data/repairs";
 
 const STEPS = [
   { id: "device", title: "Appareil" },
@@ -56,6 +57,40 @@ export function QuoteWizard() {
     },
   });
 
+  const selectedCategory = form.watch("category");
+  const selectedRepairs = form.watch("repairs");
+
+  // Reset repairs when category changes
+  React.useEffect(() => {
+    form.setValue("repairs", []);
+  }, [selectedCategory, form]);
+
+  // Back Market style Additive/Digressive Pricing Algorithm
+  const calculateEstimate = () => {
+    if (!selectedRepairs || selectedRepairs.length === 0) return 0;
+    
+    // Get full repair info for selected repairs
+    const repairsInfo = selectedRepairs.map(id => REPAIR_DATA[id as RepairId]);
+    
+    // Sort by base price descending (most expensive first)
+    const sortedRepairs = repairsInfo.sort((a, b) => b.basePrice - a.basePrice);
+    
+    let total = 0;
+    sortedRepairs.forEach((repair, index) => {
+      if (index === 0) {
+        // First (most expensive) repair gets full price
+        total += repair.basePrice;
+      } else {
+        // Subsequent repairs get the discounted multiplier due to overlapping labor
+        total += repair.basePrice * repair.secondaryMultiplier;
+      }
+    });
+
+    return Math.round(total);
+  };
+
+  const estimate = calculateEstimate();
+
   const onSubmit = async (data: QuoteSubmitInput) => {
     setIsSubmitting(true);
     try {
@@ -66,7 +101,7 @@ export function QuoteWizard() {
       } else {
         toast.error(res.error || "Une erreur est survenue.");
       }
-    } catch (e) {
+    } catch {
       toast.error("Erreur réseau. Veuillez réessayer.");
     } finally {
       setIsSubmitting(false);
@@ -76,7 +111,7 @@ export function QuoteWizard() {
   const nextStep = async () => {
     // Validate current step fields before proceeding
     const fieldsToValidate = getFieldsForStep(step);
-    const isValid = await form.trigger(fieldsToValidate as any);
+    const isValid = await form.trigger(fieldsToValidate as (keyof QuoteSubmitInput)[]);
     if (isValid) {
       setStep((s) => Math.min(s + 1, STEPS.length - 1));
     }
@@ -98,23 +133,25 @@ export function QuoteWizard() {
 
   if (isSuccess) {
     return (
-      <Card className="bg-white/80 border-black/5 backdrop-blur-md">
+      <Card className="bg-white/80 border-gray-100 backdrop-blur-md">
         <CardContent className="pt-12 pb-12 flex flex-col items-center text-center">
-          <div className="w-20 h-20 bg-primary/20 rounded-full flex items-center justify-center mb-6">
+          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-6">
             <Check className="w-10 h-10 text-primary" />
           </div>
-          <h2 className="text-3xl font-bold mb-4">Demande Envoyée !</h2>
-          <p className="text-muted-foreground max-w-md mx-auto">
-            Nous avons bien reçu votre demande de devis. Notre équipe vous contactera très rapidement pour confirmer l'intervention.
+          <h2 className="text-3xl font-bold mb-4 text-gray-900">Demande Envoyée !</h2>
+          <p className="text-gray-500 max-w-md mx-auto">
+            Nous avons bien reçu votre demande de devis. Notre équipe vous contactera très rapidement pour confirmer l&apos;intervention.
           </p>
         </CardContent>
       </Card>
     );
   }
 
+  const categoryRepairs = getRepairsForCategory(selectedCategory as DeviceCategoryId);
+
   return (
-    <Card className="bg-white/90 border-black/5 shadow-xl overflow-hidden relative">
-      <div className="absolute top-0 left-0 w-full h-1 bg-black/5">
+    <Card className="bg-white border-gray-100 shadow-xl overflow-hidden relative">
+      <div className="absolute top-0 left-0 w-full h-1 bg-gray-100">
         <motion.div 
           className="h-full bg-primary"
           initial={{ width: "0%" }}
@@ -128,11 +165,11 @@ export function QuoteWizard() {
           <span className="text-sm font-medium text-primary uppercase tracking-wider">
             Étape {step + 1} sur {STEPS.length}
           </span>
-          <span className="text-sm text-muted-foreground font-medium">
+          <span className="text-sm text-gray-400 font-medium hidden sm:inline-block">
             {STEPS[step].title}
           </span>
         </div>
-        <CardTitle className="text-2xl">Dites-nous tout sur votre appareil</CardTitle>
+        <CardTitle className="text-2xl text-gray-900">Configurez votre réparation</CardTitle>
       </CardHeader>
 
       <CardContent>
@@ -154,20 +191,21 @@ export function QuoteWizard() {
                       name="category"
                       render={({ field }) => (
                         <FormItem className="space-y-3">
-                          <FormLabel>Catégorie de l'appareil</FormLabel>
+                          <FormLabel className="text-gray-700 font-semibold">Type d&apos;appareil</FormLabel>
                           <FormControl>
                             <RadioGroup
                               onValueChange={field.onChange}
                               value={field.value}
-                              className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                              className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"
                             >
                               {(Object.keys(DEVICE_CATEGORY_LABELS) as DeviceCategoryId[]).map((cat) => (
                                 <FormItem key={cat}>
                                   <FormControl>
                                     <RadioGroupItem value={cat} className="peer sr-only" />
                                   </FormControl>
-                                  <FormLabel className="flex flex-col items-center justify-between rounded-xl border-2 border-muted bg-transparent p-4 hover:bg-white/5 hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 [&:has([data-state=checked])]:border-primary cursor-pointer transition-all">
-                                    <span className="font-semibold text-base">{DEVICE_CATEGORY_LABELS[cat].title}</span>
+                                  <FormLabel className="flex flex-col items-center justify-center text-center rounded-xl border border-gray-200 bg-white p-4 hover:bg-gray-50 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer transition-all h-full min-h-[100px]">
+                                    <span className="font-semibold text-sm text-gray-900 mb-1">{DEVICE_CATEGORY_LABELS[cat].title}</span>
+                                    <span className="text-xs text-gray-400 font-normal leading-tight hidden sm:block">{DEVICE_CATEGORY_LABELS[cat].description}</span>
                                   </FormLabel>
                                 </FormItem>
                               ))}
@@ -183,15 +221,15 @@ export function QuoteWizard() {
                       name="brandId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Marque</FormLabel>
+                          <FormLabel className="text-gray-700 font-semibold">Marque de l&apos;appareil</FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
-                              <SelectTrigger className="h-12 bg-white border-black/10">
+                              <SelectTrigger className="h-12 bg-white border-gray-200 text-gray-900">
                                 <SelectValue placeholder="Sélectionnez une marque" />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {BRANDS.filter(b => b.categories.includes(form.watch("category") as any)).map(b => (
+                              {BRANDS.filter(b => b.categories.includes(selectedCategory as DeviceCategoryId)).map(b => (
                                 <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                               ))}
                             </SelectContent>
@@ -212,45 +250,76 @@ export function QuoteWizard() {
                       render={() => (
                         <FormItem>
                           <div className="mb-4">
-                            <FormLabel className="text-base">Quelles sont les pannes ?</FormLabel>
+                            <FormLabel className="text-base text-gray-900 font-bold">Sélectionnez la ou les pannes</FormLabel>
+                            <p className="text-sm text-gray-500 mt-1">Vous pouvez sélectionner plusieurs pannes. Le prix de la main d&apos;œuvre est dégressif !</p>
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {["ecran_casse", "batterie_hs", "connecteur_charge", "boutons", "oxydation", "logiciel", "autre"].map((item) => (
-                              <FormField
-                                key={item}
-                                control={form.control}
-                                name="repairs"
-                                render={({ field }) => {
-                                  return (
-                                    <FormItem
-                                      key={item}
-                                      className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-black/10 p-4 bg-white hover:bg-slate-50 transition-colors cursor-pointer"
-                                    >
-                                      <FormControl>
-                                        <Checkbox
-                                          checked={field.value?.includes(item)}
-                                          onCheckedChange={(checked) => {
-                                            return checked
-                                              ? field.onChange([...field.value, item])
-                                              : field.onChange(
-                                                  field.value?.filter((value) => value !== item)
-                                                )
-                                          }}
-                                        />
-                                      </FormControl>
-                                      <FormLabel className="font-normal cursor-pointer flex-1">
-                                        {item.replace("_", " ").toUpperCase()}
-                                      </FormLabel>
-                                    </FormItem>
-                                  )
-                                }}
-                              />
-                            ))}
-                          </div>
+                          
+                          {categoryRepairs.length === 0 ? (
+                            <div className="p-4 bg-yellow-50 text-yellow-800 rounded-lg text-sm">
+                              Aucune panne spécifique trouvée pour cette catégorie. Veuillez sélectionner &quot;Autre panne&quot;.
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {categoryRepairs.map((repair) => (
+                                <FormField
+                                  key={repair.id}
+                                  control={form.control}
+                                  name="repairs"
+                                  render={({ field }) => {
+                                    return (
+                                      <FormItem
+                                        key={repair.id}
+                                        className="flex flex-row items-start space-x-3 space-y-0 rounded-xl border border-gray-200 p-4 bg-white hover:bg-gray-50 transition-colors cursor-pointer"
+                                      >
+                                        <FormControl>
+                                          <Checkbox
+                                            checked={field.value?.includes(repair.id)}
+                                            onCheckedChange={(checked) => {
+                                              return checked
+                                                ? field.onChange([...field.value, repair.id])
+                                                : field.onChange(
+                                                    field.value?.filter((value) => value !== repair.id)
+                                                  )
+                                            }}
+                                            className="mt-1"
+                                          />
+                                        </FormControl>
+                                        <FormLabel className="font-normal cursor-pointer flex-1">
+                                          <span className="font-semibold text-gray-900 block mb-1">{repair.label}</span>
+                                          <span className="block text-xs text-gray-500">{repair.description}</span>
+                                        </FormLabel>
+                                      </FormItem>
+                                    )
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
                     />
+
+                    {/* LIVE ESTIMATE BANNER */}
+                    <AnimatePresence>
+                      {estimate > 0 && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          className="mt-6 p-4 rounded-xl bg-blue-50 border border-blue-100 flex items-start gap-4"
+                        >
+                          <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
+                          <div>
+                            <h4 className="text-sm font-bold text-blue-900">Estimation de réparation : ~{estimate}€</h4>
+                            <p className="text-xs text-blue-700 mt-1 leading-relaxed">
+                              Ceci est une estimation basée sur les composants standards. Le prix final sera confirmé par le technicien. 
+                              {selectedRepairs.length > 1 && " Les pannes secondaires bénéficient d'un tarif réduit (main d'œuvre mutualisée)."}
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 )}
 
@@ -262,7 +331,7 @@ export function QuoteWizard() {
                       name="pickupMode"
                       render={({ field }) => (
                         <FormItem className="space-y-3">
-                          <FormLabel>Mode de prise en charge</FormLabel>
+                          <FormLabel className="text-gray-700 font-semibold">Mode de prise en charge</FormLabel>
                           <FormControl>
                             <RadioGroup
                               onValueChange={field.onChange}
@@ -270,13 +339,13 @@ export function QuoteWizard() {
                               className="flex flex-col space-y-3"
                             >
                               {Object.entries(PICKUP_MODE_META).map(([key, meta]) => (
-                                <FormItem key={key} className="flex items-center space-x-3 space-y-0">
+                                <FormItem key={key} className="flex items-center space-x-3 space-y-0 p-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
                                   <FormControl>
                                     <RadioGroupItem value={key} />
                                   </FormControl>
-                                  <FormLabel className="font-normal cursor-pointer">
-                                    <span className="font-semibold block">{meta.title} <span className="text-primary text-sm font-bold ml-2">(+{meta.priceEuro}€)</span></span>
-                                    <span className="text-muted-foreground text-sm">{meta.description}</span>
+                                  <FormLabel className="font-normal cursor-pointer flex-1">
+                                    <span className="font-semibold block text-gray-900">{meta.title} <span className="text-primary text-sm font-bold ml-2">(+{meta.priceEuro}€)</span></span>
+                                    <span className="text-gray-500 text-sm mt-1 block">{meta.description}</span>
                                   </FormLabel>
                                 </FormItem>
                               ))}
@@ -287,15 +356,15 @@ export function QuoteWizard() {
                       )}
                     />
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
                         name="appointmentDate"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Date souhaitée</FormLabel>
+                            <FormLabel className="text-gray-700">Date souhaitée</FormLabel>
                             <FormControl>
-                              <Input type="date" className="bg-white border-black/10" {...field} />
+                              <Input type="date" className="bg-white border-gray-200 text-gray-900" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -306,10 +375,10 @@ export function QuoteWizard() {
                         name="appointmentSlot"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Créneau</FormLabel>
+                            <FormLabel className="text-gray-700">Créneau</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl>
-                                <SelectTrigger className="bg-white border-black/10">
+                                <SelectTrigger className="bg-white border-gray-200 text-gray-900">
                                   <SelectValue placeholder="Créneau" />
                                 </SelectTrigger>
                               </FormControl>
@@ -335,9 +404,9 @@ export function QuoteWizard() {
                         name="contact.name"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Nom Complet</FormLabel>
+                            <FormLabel className="text-gray-700">Nom Complet</FormLabel>
                             <FormControl>
-                              <Input placeholder="Jean Dupont" className="bg-white border-black/10" {...field} />
+                              <Input placeholder="Jean Dupont" className="bg-white border-gray-200" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -348,9 +417,9 @@ export function QuoteWizard() {
                         name="contact.email"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Email</FormLabel>
+                            <FormLabel className="text-gray-700">Email</FormLabel>
                             <FormControl>
-                              <Input placeholder="jean@exemple.com" className="bg-white border-black/10" {...field} />
+                              <Input placeholder="jean@exemple.com" type="email" className="bg-white border-gray-200" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -361,9 +430,9 @@ export function QuoteWizard() {
                         name="contact.phone"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Téléphone</FormLabel>
+                            <FormLabel className="text-gray-700">Téléphone</FormLabel>
                             <FormControl>
-                              <Input placeholder="06 12 34 56 78" className="bg-white border-black/10" {...field} />
+                              <Input placeholder="06 12 34 56 78" className="bg-white border-gray-200" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -374,9 +443,9 @@ export function QuoteWizard() {
                         name="contact.city"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Ville</FormLabel>
+                            <FormLabel className="text-gray-700">Ville</FormLabel>
                             <FormControl>
-                              <Input placeholder="Toulouse" className="bg-white border-black/10" {...field} />
+                              <Input placeholder="Toulouse" className="bg-white border-gray-200" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -389,9 +458,9 @@ export function QuoteWizard() {
                       name="contact.notes"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Message ou détail (optionnel)</FormLabel>
+                          <FormLabel className="text-gray-700">Message ou détail de la panne (optionnel)</FormLabel>
                           <FormControl>
-                            <Textarea placeholder="Précisez la panne ou le code modèle de l'appareil..." className="bg-white border-black/10 resize-none" {...field} />
+                            <Textarea placeholder="Précisez la panne ou le code modèle de l&apos;appareil..." className="bg-white border-gray-200 resize-none min-h-[100px]" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -402,12 +471,12 @@ export function QuoteWizard() {
                       control={form.control}
                       name="contact.consent"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-black/10 p-4 bg-white mt-4">
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-xl border border-gray-200 p-4 bg-gray-50 mt-4">
                           <FormControl>
-                            <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                            <Checkbox checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
                           </FormControl>
                           <div className="space-y-1 leading-none">
-                            <FormLabel>J'accepte que mes données soient utilisées pour ce devis.</FormLabel>
+                            <FormLabel className="text-gray-700">J&apos;accepte que mes données soient utilisées pour l&apos;établissement de ce devis gratuit.</FormLabel>
                           </div>
                         </FormItem>
                       )}
@@ -417,16 +486,16 @@ export function QuoteWizard() {
               </motion.div>
             </AnimatePresence>
             
-            <CardFooter className="px-0 pt-6 flex justify-between border-t border-black/5">
-              <Button type="button" variant="ghost" onClick={prevStep} disabled={step === 0 || isSubmitting}>
+            <CardFooter className="px-0 pt-6 flex justify-between border-t border-gray-100">
+              <Button type="button" variant="outline" onClick={prevStep} disabled={step === 0 || isSubmitting} className="border-gray-200 text-gray-700">
                 <ArrowLeft className="mr-2 w-4 h-4" /> Retour
               </Button>
               {step < STEPS.length - 1 ? (
-                <Button type="button" onClick={nextStep} className="rounded-full shadow-md shadow-primary/30">
+                <Button type="button" onClick={nextStep} className="rounded-full shadow-md shadow-primary/30 px-6">
                   Suivant <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               ) : (
-                <Button type="submit" disabled={isSubmitting} className="rounded-full shadow-md shadow-primary/30">
+                <Button type="submit" disabled={isSubmitting} className="rounded-full shadow-md shadow-primary/30 px-6">
                   {isSubmitting ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Envoi...</>
                   ) : (

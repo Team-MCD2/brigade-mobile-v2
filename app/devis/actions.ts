@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 
 import { computeQuoteTotal } from "@/lib/data/repairCatalog";
 import { PICKUP_MODE_META, type PickupModeId } from "@/lib/data/pickupModes";
-import { REPAIR_LABELS, type RepairId } from "@/lib/data/repairs";
+import { REPAIR_DATA, type RepairId } from "@/lib/data/repairs";
 import { quoteSubmitSchema, type QuoteSubmitInput } from "@/lib/devis/schemas";
 import { siteConfig } from "@/lib/site-config";
 
@@ -18,7 +18,7 @@ function escapeHtml(s: string) {
 
 function buildQuoteEmailHtml(payload: QuoteSubmitInput, ref: string, total: number) {
   const pickup = PICKUP_MODE_META[payload.pickupMode as PickupModeId];
-  const repairs = payload.repairs.map((r) => REPAIR_LABELS[r as RepairId]?.label ?? r).join(", ");
+  const repairs = payload.repairs.map((r) => REPAIR_DATA[r as RepairId]?.label ?? r).join(", ");
   return `
   <h1>Nouveau devis ${escapeHtml(ref)}</h1>
   <p><strong>Contact :</strong> ${escapeHtml(payload.contact.name)} — ${escapeHtml(payload.contact.email)} — ${escapeHtml(payload.contact.phone)}</p>

@@ -51,6 +51,12 @@ export const metadata: Metadata = {
     description: siteConfig.description,
     creator: "@labrigademobile",
   },
+  other: {
+    "geo.region": "FR-31",
+    "geo.placename": "Toulouse",
+    "geo.position": "43.613511;1.433433",
+    "ICBM": "43.613511, 1.433433",
+  },
 };
 
 export default function RootLayout({
@@ -60,6 +66,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://www.google.com" />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased selection:bg-primary selection:text-primary-foreground min-h-screen flex flex-col`}
       >
@@ -73,6 +84,7 @@ export default function RootLayout({
               "image": "https://labrigademobile.fr/logo.png",
               "url": "https://labrigademobile.fr",
               "telephone": "0512345678",
+              "email": "contact@labrigademobile.fr",
               "address": {
                 "@type": "PostalAddress",
                 "streetAddress": "123 Avenue des Minimes",
@@ -80,7 +92,31 @@ export default function RootLayout({
                 "postalCode": "31200",
                 "addressCountry": "FR"
               },
-              "priceRange": "€€"
+              "geo": {
+                "@type": "GeoCoordinates",
+                "latitude": "43.613511",
+                "longitude": "1.433433"
+              },
+              "openingHoursSpecification": [
+                {
+                  "@type": "OpeningHoursSpecification",
+                  "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+                  "opens": "09:00",
+                  "closes": "19:00"
+                },
+                {
+                  "@type": "OpeningHoursSpecification",
+                  "dayOfWeek": "Saturday",
+                  "opens": "10:00",
+                  "closes": "18:00"
+                }
+              ],
+              "priceRange": "€€",
+              "areaServed": "Toulouse",
+              "sameAs": [
+                "https://www.facebook.com/labrigademobile",
+                "https://www.instagram.com/labrigademobile"
+              ]
             })
           }}
         />
